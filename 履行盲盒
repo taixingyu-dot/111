@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>命运旅行抽奖机 - API版</title>
+    <style>
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+            width: 100%;
+            max-width: 600px;
+        }
+        h1 { margin-bottom: 5px; font-size: 26px; }
+        p.subtitle { opacity: 0.8; margin-bottom: 20px; font-size: 14px; }
+        
+        #display {
+            font-size: 36px;
+            font-weight: bold;
+            height: 50px;
+            margin: 15px 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #ffd700;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        button {
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 12px 35px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            box-shadow: 0 4px 15px rgba(255, 71, 87, 0.4);
+            margin-bottom: 20px;
+        }
+        button:hover { transform: scale(1.05); background: #ff6b81; }
+        button:disabled { background: #95a5a6; cursor: not-allowed; transform: none; }
+
+        /* 新增：信息面板样式 */
+        #info-panel {
+            display: none;
+            margin-top: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            border-radius: 15px;
+            padding: 15px;
+            text-align: left;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .weather-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px dashed #ccc;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+        .weather-info h3 { margin: 0 0 5px 0; color: #2f3542; }
+        .weather-info p { margin: 0; font-size: 14px; color: #57606f; }
+        .temp { font-size: 28px; font-weight: bold; color: #ff4757; }
+
+        #map-container {
+            width: 100%;
+            height: 250px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #ddd;
+        }
+        iframe { width: 100%; height: 100%; border: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🌏 命运旅行抽奖机</h1>
+        <p class="subtitle">抽到哪，就去哪！查天气、看地图，说走就走！</p>
+        
+        <div id="display">准备出发？</div>
+        
+        <button id="btn-start" onclick="startLottery()">🎲 开启命运</button>
+
+        <!-- 新增：天气与地图展示区 -->
+        <div id="info-panel">
+            <div class="weather-box">
+                <div class="weather-info">
+                    <h3 id="w-city">城市</h3>
+                    <p id="w-desc">天气状况 | 风向风力</p>
+                </div>
+                <div class="temp" id="w-temp">--°C</div>
+            </div>
+            <div id="map-container">
+                <!-- 地图 iframe 将动态插入这里 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ⚠️ 请在这里填入你在高德开放平台申请的【Web服务】类型的 Key ⚠️
+        const AMAP_WEB_KEY = "请填入你的高德Web服务KEY"; 
+
+        const destinations = [
+            "北京·故宫", "上海·外滩", "成都·大熊猫", "重庆·洪崖洞", 
+            "西安·兵马俑", "杭州·西湖", "三亚·海边", "拉萨·布达拉宫", 
+            "大理·洱海", "丽江·古城", "新疆·喀纳斯", "西藏·林芝", 
+            "哈尔滨·冰雪大世界", "长沙·茶颜悦色", "厦门·鼓浪屿", "青岛·啤酒", 
+            "敦煌·莫高窟", "桂林·山水", "张家界·玻璃桥", "黄山·云海"
+        ];
+
+        let isRunning = false;
+
+        function startLottery() {
+            if (isRunning) return;
+            isRunning = true;
+            
+            const btn = document.getElementById('btn-start');
+            const display = document.getElementById('display');
+            const infoPanel = document.getElementById('info-panel');
+            
+            btn.disabled = true;
+            btn.innerText = "命运转盘旋转中...";
+            infoPanel.style.display = 'none'; // 隐藏上一次的结果
+            display.style.color = "#ffd700";
+            
+            let count = 0;
+            const totalTicks = 30; 
+            const speed = 50; 
+
+            const timer = setInterval(() => {
+                const randomIndex = Math.floor(Math.random() * destinations.length);
+                display.innerText = destinations[randomIndex];
+                count++;
+                
+                if (count > totalTicks - 5) {
+                    clearInterval(timer);
+                    const finalIndex = Math.floor(Math.random() * destinations.length);
+                    const finalDestFull = destinations[finalIndex];
+                    
+                    // 提取纯城市名（去掉·后面的景点）
+                    const pureCity = finalDestFull.split('·')[0]; 
+                    
+                    display.innerText = "📍 " + finalDestFull;
+                    display.style.color = "#7bed9f"; 
+                    
+                    btn.disabled = false;
+                    btn.innerText = "🔄 再抽一次";
+                    isRunning = false;
+
+                    // 触发数据加载
+                    fetchWeatherAndMap(pureCity);
+                }
+            }, speed);
+        }
+
+        // 获取天气并渲染地图
+        async function fetchWeatherAndMap(cityName) {
+            const infoPanel = document.getElementById('info-panel');
+            const mapContainer = document.getElementById('map-container');
+            
+            // 1. 渲染地图 (使用高德 URI 嵌入 API，无需 Key，无跨域问题)
+            // 这里使用简单的搜索关键词模式，高德会自动定位该城市
+            const mapUrl = `https://www.amap.com/ssr/embed/search?keywords=${encodeURIComponent(cityName)}&platform=pc`;
+            mapContainer.innerHTML = `<iframe src="${mapUrl}" loading="lazy"></iframe>`;
+            
+            // 2. 获取天气 (需要 Web服务 Key)
+            try {
+                // 高德天气 API 需要城市名带"市"或者使用 adcode，这里做个简单的兼容处理
+                let queryCity = cityName.endsWith('市') || cityName.endsWith('县') ? cityName : cityName + '市';
+                if(["三亚", "大理", "丽江", "敦煌", "张家界", "黄山", "呼伦贝尔"].includes(cityName)) {
+                    queryCity = cityName; // 部分特殊城市直接用原名
+                }
+
+                const weatherUrl = `https://restapi.amap.com/v3/weather/weatherInfo?city=${encodeURIComponent(queryCity)}&key=${AMAP_WEB_KEY}&extensions=base`;
+                
+                const response = await fetch(weatherUrl);
+                const data = await response.json();
+                
+                if (data.status === "1" && data.lives && data.lives.length > 0) {
+                    const live = data.lives[0];
+                    document.getElementById('w-city').innerText = live.city + " 实时天气";
+                    document.getElementById('w-desc').innerText = `${live.weather} | ${live.winddirection}风 ${live.windpower}级`;
+                    document.getElementById('w-temp').innerText = live.temperature + "°C";
+                } else {
+                    document.getElementById('w-city').innerText = cityName + " 天气";
+                    document.getElementById('w-desc').innerText = "未获取到天气数据，请检查Key或城市名";
+                    document.getElementById('w-temp').innerText = "--";
+                }
+            } catch (error) {
+                console.error("天气获取失败:", error);
+                document.getElementById('w-desc').innerText = "网络请求失败";
+            }
+
+            // 显示面板
+            infoPanel.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
